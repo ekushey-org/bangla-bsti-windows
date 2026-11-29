@@ -1,113 +1,37 @@
-name: Build & Release Bangla BSTI Setup
-
-on:
-  push:
-    branches: [ main ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  build:
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Generate and verify C keyboard tables from Jatiya.klc
-        run: python scripts/klc_to_c.py layout/Jatiya.klc build/generated --verify
-
-      - name: Build native kbdbsti.dll (x86, wow64, x64, ARM64)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vsPath) {
-            throw "Visual Studio with C++ build tools was not found."
-          }
-          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
-          Write-Host "Using Visual Studio at: $vsPath"
-
-          function Build-KbdDll {
-            param(
-              [string]$Name,
-              [string]$VcArch,
-              [string]$Machine,
-              [string]$ExtraCFlags = ""
-            )
-            Write-Host "=== Building $Name ($Machine) ==="
-            $outDir = Join-Path $PWD "build\dll\$Name"
-            New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-
-            $cmd = @"
-          call "$vcvars" $VcArch >nul
-          if errorlevel 1 exit /b 1
-          rc.exe /nologo /fo "$outDir\kbdbsti.res" build\generated\kbdbsti.rc
-          if errorlevel 1 exit /b 1
-          cl.exe /nologo /c /O1 /Oi /Zl /GS- /W3 /wd4305 /wd4311 /wd4312 /I layout $ExtraCFlags /Fo"$outDir\kbdbsti.obj" build\generated\kbdbsti.c
-          if errorlevel 1 exit /b 1
-          link.exe /nologo /DLL /NOENTRY /NODEFAULTLIB /INCREMENTAL:NO /OPT:REF /OPT:ICF /MERGE:.rdata=.data /MANIFEST:NO /MACHINE:$Machine /DEF:layout\kbdbsti.def /OUT:"$outDir\kbdbsti.dll" "$outDir\kbdbsti.obj" "$outDir\kbdbsti.res"
-          if errorlevel 1 exit /b 1
-          echo --- Verifying $Name exports and imports ---
-          dumpbin /nologo /headers "$outDir\kbdbsti.dll" | findstr /C:"machine ("
-          dumpbin /nologo /exports "$outDir\kbdbsti.dll"
-          dumpbin /nologo /imports "$outDir\kbdbsti.dll"
-          "@
-            $bat = Join-Path $outDir "build_$Name.cmd"
-            Set-Content -Path $bat -Value $cmd -Encoding Ascii
-            $output = & cmd.exe /c $bat 2>&1
-            $exitCode = $LASTEXITCODE
-            $output | ForEach-Object { Write-Host $_ }
-            if ($exitCode -ne 0) {
-              throw "Build failed for $Name (exit code $exitCode)"
-            }
-            $text = ($output -join "`n")
-            if ($text -notmatch "KbdLayerDescriptor") {
-              throw "$Name DLL is missing KbdLayerDescriptor export!"
-            }
-            if ($text -match "\.dll\s+Import Address Table") {
-              throw "$Name DLL unexpectedly contains external DLL imports!"
-            }
-          }
-
-          Build-KbdDll -Name "x86"   -VcArch "x86"       -Machine "X86"
-          Build-KbdDll -Name "wow64" -VcArch "x86"       -Machine "X86"   -ExtraCFlags "/DBUILD_WOW6432"
-          Build-KbdDll -Name "x64"   -VcArch "x64"       -Machine "X64"
-          Build-KbdDll -Name "arm64" -VcArch "x64_arm64" -Machine "ARM64"
-
-      - name: Build universal Bangla-BSTI-Setup.exe (.NET Framework 4.8)
+- name: Build universal Bangla-BSTI-Setup.exe (.NET Framework 4.8)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $version = "1.0.0"
-          if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)') {
-            $version = $Matches[1]
+          $tagLabel = "v1.0.0"
+          if ($env:GITHUB_REF -match '^refs/tags/(v(\d+\.\d+\.\d+))') {
+            $tagLabel = $Matches[1]
+            $version = $Matches[2]
           }
           dotnet build src/BanglaBstiSetup/BanglaBstiSetup.csproj -c Release -p:Version=$version -p:AssemblyVersion=$version.0 -p:FileVersion=$version.0
 
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "src/BanglaBstiSetup/bin/Release/net48/Bangla-BSTI-Setup.exe" "dist/Bangla-BSTI-Setup.exe" -Force
 
-          $hash = (Get-FileHash "dist/Bangla-BSTI-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Bangla-BSTI-Setup.exe" | Set-Content -Path "dist/Bangla-BSTI-Setup.exe.sha256" -Encoding Ascii
-          Write-Host "SHA-256: $hash  Bangla-BSTI-Setup.exe"
+          $exeHash = (Get-FileHash "dist/Bangla-BSTI-Setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$exeHash  Bangla-BSTI-Setup.exe" | Set-Content -Path "dist/Bangla-BSTI-Setup.exe.sha256" -Encoding Ascii
+
+          $zipName = "Bangla-BSTI-Setup-$tagLabel.zip"
+          $zipPath = "dist/$zipName"
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          Compress-Archive -Path "dist/Bangla-BSTI-Setup.exe" -DestinationPath $zipPath -CompressionLevel Optimal
+
+          $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zipHash  $zipName" | Set-Content -Path "$zipPath.sha256" -Encoding Ascii
+          Write-Host "SHA-256: $zipHash  $zipName"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Bangla-BSTI-Setup
           path: |
+            dist/Bangla-BSTI-Setup-*.zip
+            dist/Bangla-BSTI-Setup-*.zip.sha256
             dist/Bangla-BSTI-Setup.exe
             dist/Bangla-BSTI-Setup.exe.sha256
             build/dll/*/kbdbsti.dll
@@ -117,17 +41,18 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/Bangla-BSTI-Setup.exe
-            dist/Bangla-BSTI-Setup.exe.sha256
+            dist/Bangla-BSTI-Setup-${{ github.ref_name }}.zip
+            dist/Bangla-BSTI-Setup-${{ github.ref_name }}.zip.sha256
           body: |
             ## Bangla BSTI (Jatiya) Keyboard Layout for Windows — ${{ github.ref_name }}
 
             Unicode-compliant **BDS 1738:2018 (Jatiya BSTI)** Bangla keyboard layout installer by **Ekushey** for **Windows 10 and Windows 11** across **x86, x64, and ARM64** — strict canonical Unicode logical ordering compiled natively from `layout/Jatiya.klc` via GitHub Actions with zero background processes.
 
+            - **Download & install:** Extract `Bangla-BSTI-Setup-${{ github.ref_name }}.zip` and run **`Bangla-BSTI-Setup.exe`**.
             - **Native ARM64, x64 & x86 support:** True kernel-mode `kbdbsti.dll` compiled cleanly for all Windows architectures.
             - **Zero keyboard clutter:** Registers `Jatiya BSTI` under **Bangla (Bangladesh)** (`bn-BD`) via `InstallLayoutOrTip` without adding INSCRIPT or touching your English display language or regional format.
             - **Silent deployment:** Supports `/install` and `/uninstall` command-line flags.
-            - **Verify download:** Check `Bangla-BSTI-Setup.exe.sha256` against your downloaded file (`certutil -hashfile Bangla-BSTI-Setup.exe SHA256`).
+            - **Verify download:** Check `Bangla-BSTI-Setup-${{ github.ref_name }}.zip.sha256` against your downloaded archive (`certutil -hashfile Bangla-BSTI-Setup-${{ github.ref_name }}.zip SHA256`).
 
             ---
 
@@ -135,6 +60,7 @@ jobs:
 
             উইন্ডোজ ১০ এবং উইন্ডোজ ১১ (**x86, x64 এবং ARM64**)-এর জন্য একুশের ইউনিকোড-সমর্থিত **BDS 1738:2018 (জাতীয় বিএসটিআই)** বাংলা কীবোর্ড লেআউট ইনস্টলার। পুরাতন টাইপরাইটার-ধাঁচের পরিবর্তে প্রামাণিক ইউনিকোড লজিক্যাল অর্ডারিং অনুসরণ করে কোনো ব্যাকগ্রাউন্ড প্রসেস ছাড়াই সরাসরি `layout/Jatiya.klc` থেকে GitHub Actions-এর মাধ্যমে বিল্ড করা।
 
+            - **ডাউনলোড ও ইনস্টল:** `Bangla-BSTI-Setup-${{ github.ref_name }}.zip` এক্সট্র্যাক্ট করে ভেতরের **`Bangla-BSTI-Setup.exe`** রান করুন।
             - **নেটিভ ARM64, x64 ও x86 সাপোর্ট:** উইন্ডোজের সব আর্কিটেকচারের জন্য নেটিভ `kbdbsti.dll`।
             - **অতিরিক্ত কিবোর্ড ঝামেলামুক্ত:** ইংরেজি ডিসপ্লে ল্যাঙ্গুয়েজ বা রিজিওনাল ফরম্যাট না বদলে এবং INSCRIPT যোগ না করেই **Bangla (Bangladesh)**-এর অধীনে শুধুমাত্র **Jatiya BSTI** যুক্ত করে।
             - **সাইলেন্ট ইনস্টল/আনইনস্টল:** `/install` ও `/uninstall` কমান্ড-লাইন ফ্ল্যাগ সমর্থিত।
