@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Unicode-compliant <strong>BSTI BDS 1738:2018</strong> Jatiya Bangla keyboard layout by <strong>Ekushey</strong> for <strong>Windows 10</strong> and <strong>Windows 11</strong> — runs natively on <strong>x86, x64, and ARM64</strong> platforms with zero background processes.
+  Unicode-compliant <strong>BSTI BDS 1738:2018</strong> Jatiya Bangla keyboard layout by <strong>Ekushey</strong> for <strong>Windows 10</strong> and <strong>Windows 11</strong> <br>runs natively on <strong>x86, x64, and ARM64</strong> platforms with zero background processes.
 </p>
 
 ---
