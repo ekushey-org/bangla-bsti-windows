@@ -2,14 +2,15 @@
   <img src="assets/icon.png" alt="বাংলা (জাতীয়) কীবোর্ড লেআউট আইকন" width="128" />
 </p>
 
-<h1 align="center">উইন্ডোজের জন্য বাংলা (জাতীয়) কীবোর্ড লেআউট</h1>
+<h1 align="center">উইন্ডোজের জন্য বাংলা জাতীয় কীবোর্ড লেআউট</h1>
 
 <p align="center">
   <a href="README.md">English</a> | <strong>বাংলা (Bangla)</strong>
 </p>
 
 <p align="center">
-  <strong>উইন্ডোজ ১০</strong> এবং <strong>উইন্ডোজ ১১</strong>-এর জন্য <strong>একুশে</strong>-র ইউনিকোড-সমর্থিত <strong>BDS 1738:2018 (জাতীয় বিএসটিআই)</strong> বাংলা কীবোর্ড লেআউট — কোনো ব্যাকগ্রাউন্ড প্রসেস ছাড়াই নেটিভ <strong>x86, x64 এবং ARM64</strong> প্ল্যাটফর্মে চলবে।
+  <strong>উইন্ডোজ ১০</strong> এবং <strong>উইন্ডোজ ১১</strong>-এর জন্য <strong>একুশে</strong>-র ইউনিকোড-সমর্থিত <strong>বিএসটিআই BDS 1738:2018</strong> জাতীয় বাংলা কীবোর্ড লেআউট<br>
+  কোনো ব্যাকগ্রাউন্ড প্রসেস ছাড়াই নেটিভ <strong>x86, x64 এবং ARM64</strong> প্ল্যাটফর্মে চলবে।
 </p>
 
 ---
