@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Bangla-BSTI-Setup</AssemblyName>
+    <RootNamespace>BanglaBstiSetup</RootNamespace>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>Bangla BSTI (Jatiya) Keyboard Layout</Product>
+    <Company>ekushey.org</Company>
+    <Copyright>Copyright (c) 2026 ekushey.org (BDS 1738:2018)</Copyright>
+    <Description>Universal Windows installer for the BDS 1738:2018 Jatiya BSTI Bangla keyboard layout (x86, x64, ARM64).</Description>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\build\dll\x86\kbdbsti.dll" LogicalName="BanglaBstiSetup.Resources.kbdbsti.x86.dll" />
+    <EmbeddedResource Include="..\..\build\dll\wow64\kbdbsti.dll" LogicalName="BanglaBstiSetup.Resources.kbdbsti.wow64.dll" />
+    <EmbeddedResource Include="..\..\build\dll\x64\kbdbsti.dll" LogicalName="BanglaBstiSetup.Resources.kbdbsti.x64.dll" />
+    <EmbeddedResource Include="..\..\build\dll\arm64\kbdbsti.dll" LogicalName="BanglaBstiSetup.Resources.kbdbsti.arm64.dll" />
+    <EmbeddedResource Include="..\..\assets\icon.png" LogicalName="BanglaBstiSetup.Resources.icon.png" />
+  </ItemGroup>
+</Project>

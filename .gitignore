@@ -1,0 +1,10 @@
+build/
+dist/
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+.vscode/
+__pycache__/
+*.pyc

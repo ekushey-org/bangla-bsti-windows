@@ -1,0 +1,3 @@
+LIBRARY kbdbsti
+EXPORTS
+    KbdLayerDescriptor @1
