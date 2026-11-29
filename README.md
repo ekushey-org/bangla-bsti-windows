@@ -2,14 +2,14 @@
   <img src="assets/icon.png" alt="Bangla (Jatiya) Keyboard Layout Icon" width="128" />
 </p>
 
-<h1 align="center">Bangla (Jatiya) Keyboard Layout for Windows</h1>
+<h1 align="center">Bangla Jatiya Keyboard Layout for Windows</h1>
 
 <p align="center">
   <strong>English (GB)</strong> | <a href="README_BN.md">বাংলা (Bangla)</a>
 </p>
 
 <p align="center">
-  Unicode-compliant <strong>BDS 1738:2018 (Jatiya BSTI)</strong> Bangla keyboard layout by <strong>Ekushey</strong> for <strong>Windows 10</strong> and <strong>Windows 11</strong> — runs natively on <strong>x86, x64, and ARM64</strong> platforms with zero background processes.
+  Unicode-compliant <strong>BSTI BDS 1738:2018</strong> Jatiya Bangla keyboard layout by <strong>Ekushey</strong> for <strong>Windows 10</strong> and <strong>Windows 11</strong> — runs natively on <strong>x86, x64, and ARM64</strong> platforms with zero background processes.
 </p>
 
 ---
