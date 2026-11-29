@@ -8,6 +8,10 @@
   <strong>English (GB)</strong> | <a href="README_BN.md">বাংলা (Bangla)</a>
 </p>
 
+![Bangla Jatiya Keyboard Layout for Windows](assets/layout.png)
+
+---
+
 <p align="center">
   Unicode-compliant <strong>BSTI BDS 1738:2018</strong> Jatiya Bangla keyboard layout by <strong>Ekushey</strong> for <strong>Windows 10</strong> and <strong>Windows 11</strong> <br>runs natively on <strong>x86, x64, and ARM64</strong> platforms with zero background processes.
 </p>
