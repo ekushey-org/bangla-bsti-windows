@@ -55,7 +55,7 @@ namespace BanglaBstiSetup
 
     public sealed class InstallerCore
     {
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.0.1";
         public const string LayoutDisplayName = "Jatiya BSTI";
         public const string ProductDisplayName = "Bangla BSTI (Jatiya) Keyboard Layout";
         public const string Publisher = "ekushey.org";
@@ -300,6 +300,9 @@ namespace BanglaBstiSetup
                     "Windows failed to register input profile " + tipString + " via input.dll.");
             }
             Log("Activated '" + LayoutDisplayName + "' under Bangla (Bangladesh) without adding extra keyboards.");
+
+            EnablePerWindowInputMethod();
+            Log("Enabled per-window input method setting.");
 
             SaveState(new InstallState
             {
@@ -693,5 +696,64 @@ namespace BanglaBstiSetup
             string pszSoftwareReg,
             string psz,
             uint dwFlags);
+
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessageTimeout(
+            IntPtr hWnd,
+            uint msg,
+            UIntPtr wParam,
+            string lParam,
+            uint fuFlags,
+            uint uTimeout,
+            out UIntPtr lpdwResult);
+
+        private void EnablePerWindowInputMethod()
+        {
+            const string desktopKeyPath = @"Control Panel\Desktop";
+            const string valueName = "UserPreferencesMask";
+            const int perThreadInputFlag = 0x80;
+
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(desktopKeyPath, writable: true))
+                {
+                    if (key == null) return;
+
+                    object raw = key.GetValue(valueName);
+                    int mask = 0;
+
+                    if (raw is int intVal)
+                    {
+                        mask = intVal;
+                    }
+                    else if (raw is byte[] bytes && bytes.Length > 0)
+                    {
+                        for (int i = 0; i < Math.Min(bytes.Length, 4); i++)
+                        {
+                            mask |= bytes[i] << (8 * i);
+                        }
+                    }
+
+                    int updatedMask = mask | perThreadInputFlag;
+                    if (updatedMask != mask)
+                    {
+                        key.SetValue(valueName, updatedMask, RegistryValueKind.DWord);
+                    }
+                }
+
+                SendMessageTimeout(
+                    new IntPtr(0xFFFF),
+                    0x001A, // WM_SETTINGCHANGE
+                    UIntPtr.Zero,
+                    desktopKeyPath,
+                    0x0002, // SMTO_ABORTIFHUNG
+                    1000,
+                    out _);
+            }
+            catch (Exception ex)
+            {
+                Log("Could not update per-window input method setting: " + ex.Message);
+            }
+        }
     }
 }
