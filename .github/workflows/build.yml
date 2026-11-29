@@ -1,4 +1,92 @@
-- name: Build universal Bangla-BSTI-Setup.exe (.NET Framework 4.8)
+name: Build & Release Bangla BSTI Setup
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate and verify C keyboard tables from Jatiya.klc
+        run: python scripts/klc_to_c.py layout/Jatiya.klc build/generated --verify
+
+      - name: Build native kbdbsti.dll (x86, wow64, x64, ARM64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) {
+            throw "Visual Studio with C++ build tools was not found."
+          }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvarsall.bat"
+          Write-Host "Using Visual Studio at: $vsPath"
+
+          function Build-KbdDll {
+            param(
+              [string]$Name,
+              [string]$VcArch,
+              [string]$Machine,
+              [string]$ExtraCFlags = ""
+            )
+            Write-Host "=== Building $Name ($Machine) ==="
+            $outDir = Join-Path $PWD "build\dll\$Name"
+            New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+            $cmd = @"
+          call "$vcvars" $VcArch >nul
+          if errorlevel 1 exit /b 1
+          rc.exe /nologo /fo "$outDir\kbdbsti.res" build\generated\kbdbsti.rc
+          if errorlevel 1 exit /b 1
+          cl.exe /nologo /c /O1 /Oi /Zl /GS- /W3 /wd4305 /wd4311 /wd4312 /I layout $ExtraCFlags /Fo"$outDir\kbdbsti.obj" build\generated\kbdbsti.c
+          if errorlevel 1 exit /b 1
+          link.exe /nologo /DLL /NOENTRY /NODEFAULTLIB /INCREMENTAL:NO /OPT:REF /OPT:ICF /MERGE:.rdata=.data /MANIFEST:NO /MACHINE:$Machine /DEF:layout\kbdbsti.def /OUT:"$outDir\kbdbsti.dll" "$outDir\kbdbsti.obj" "$outDir\kbdbsti.res"
+          if errorlevel 1 exit /b 1
+          echo --- Verifying $Name exports and imports ---
+          dumpbin /nologo /headers "$outDir\kbdbsti.dll" | findstr /C:"machine ("
+          dumpbin /nologo /exports "$outDir\kbdbsti.dll"
+          dumpbin /nologo /imports "$outDir\kbdbsti.dll"
+          "@
+            $bat = Join-Path $outDir "build_$Name.cmd"
+            Set-Content -Path $bat -Value $cmd -Encoding Ascii
+            $output = & cmd.exe /c $bat 2>&1
+            $exitCode = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            if ($exitCode -ne 0) {
+              throw "Build failed for $Name (exit code $exitCode)"
+            }
+            $text = ($output -join "`n")
+            if ($text -notmatch "KbdLayerDescriptor") {
+              throw "$Name DLL is missing KbdLayerDescriptor export!"
+            }
+            if ($text -match "\.dll\s+Import Address Table") {
+              throw "$Name DLL unexpectedly contains external DLL imports!"
+            }
+          }
+
+          Build-KbdDll -Name "x86"   -VcArch "x86"       -Machine "X86"
+          Build-KbdDll -Name "wow64" -VcArch "x86"       -Machine "X86"   -ExtraCFlags "/DBUILD_WOW6432"
+          Build-KbdDll -Name "x64"   -VcArch "x64"       -Machine "X64"
+          Build-KbdDll -Name "arm64" -VcArch "x64_arm64" -Machine "ARM64"
+
+      - name: Build universal Bangla-BSTI-Setup.exe (.NET Framework 4.8)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
