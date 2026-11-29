@@ -8,6 +8,11 @@
   <a href="README.md">English</a> | <strong>বাংলা (Bangla)</strong>
 </p>
 
+![Bangla Jatiya Keyboard Layout for Windows](assets/layout.png)
+
+---
+
+
 <p align="center">
   <strong>উইন্ডোজ ১০</strong> এবং <strong>উইন্ডোজ ১১</strong>-এর জন্য <strong>একুশে</strong>-র ইউনিকোড-সমর্থিত <strong>বিএসটিআই BDS 1738:2018</strong> জাতীয় বাংলা কীবোর্ড লেআউট<br>
   কোনো ব্যাকগ্রাউন্ড প্রসেস ছাড়াই নেটিভ <strong>x86, x64 এবং ARM64</strong> প্ল্যাটফর্মে চলবে।
