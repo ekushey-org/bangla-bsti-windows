@@ -88,6 +88,22 @@ $userProfBnPath        = 'HKCU:\Control Panel\International\User Profile\bn-BD'
 $userProfBakBnPath     = 'HKCU:\Control Panel\International\User Profile System Backup\bn-BD'
 
 try {
+    if (Get-Command Get-WindowsCapability -ErrorAction SilentlyContinue) {
+        $capName = 'Language.Basic~~~bn-BD~0.0.1.0'
+        $cap = Get-WindowsCapability -Online -Name $capName -ErrorAction SilentlyContinue
+        if ($cap -and ($cap.State -eq 'Installed')) {
+            Write-Output 'Bangla (Bangladesh) Basic typing pack is already installed.'
+        } else {
+            Write-Output 'Downloading Bangla (Bangladesh) Basic typing pack (~1 MB)...'
+            try {
+                Add-WindowsCapability -Online -Name $capName -ErrorAction Stop | Out-Null
+                Write-Output 'Installed Bangla (Bangladesh) Basic typing pack.'
+            } catch {
+                Write-Output ('Note: Basic typing pack skipped (' + $_.Exception.Message + ').')
+            }
+        }
+    }
+
     if (-not (Get-Command Get-WinUserLanguageList -ErrorAction SilentlyContinue)) {
         Write-Output 'Note: WinUserLanguageList cmdlets unavailable on this Windows edition; skipping Preferred Languages list update.'
         exit 0
