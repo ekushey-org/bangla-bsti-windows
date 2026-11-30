@@ -88,10 +88,11 @@ $userProfBnPath        = 'HKCU:\Control Panel\International\User Profile\bn-BD'
 $userProfBakBnPath     = 'HKCU:\Control Panel\International\User Profile System Backup\bn-BD'
 
 function Set-LangTips($langObj, [string[]]$tips) {
-    if ($null -ne $langObj.InputMethodTips -and ($langObj.InputMethodTips -is [System.Collections.IList]) -and (-not $langObj.InputMethodTips.IsFixedSize)) {
-        $langObj.InputMethodTips.Clear()
+    $cur = $langObj.InputMethodTips
+    if ($null -ne $cur -and ($cur -is [System.Collections.IList]) -and (-not $cur.IsFixedSize) -and (-not ($cur -is [array]))) {
+        $cur.Clear()
         foreach ($t in $tips) {
-            [void]$langObj.InputMethodTips.Add([string]$t)
+            [void]$cur.Add([string]$t)
         }
     } else {
         $langObj.InputMethodTips = [string[]]$tips
@@ -104,11 +105,26 @@ try {
         exit 0
     }
 
-    $currentList = @(Get-WinUserLanguageList)
-    $newList = New-Object 'System.Collections.Generic.List[object]'
+    $rawCurrent = @(Get-WinUserLanguageList)
+    $rawBn = @(New-WinUserLanguageList -Language 'bn-BD')
+
+    $sample = $null
+    if ($rawCurrent.Count -gt 0 -and $null -ne $rawCurrent[0]) {
+        $sample = $rawCurrent[0]
+    } elseif ($rawBn.Count -gt 0 -and $null -ne $rawBn[0]) {
+        $sample = $rawBn[0]
+    }
+
+    if ($null -eq $sample) {
+        Write-Output 'Note: Could not instantiate WinUserLanguage object; skipping Preferred Languages list update.'
+        exit 0
+    }
+
+    $listType = [System.Collections.Generic.List``1].MakeGenericType(@($sample.GetType()))
+    $typedList = [Activator]::CreateInstance($listType)
     $foundBnBd = $false
 
-    foreach ($lang in $currentList) {
+    foreach ($lang in $rawCurrent) {
         if ($null -eq $lang) { continue }
         if ($lang.LanguageTag -ieq 'bn-BD') {
             $foundBnBd = $true
@@ -126,20 +142,20 @@ try {
             $keptTips.Add([string]$targetTip)
             Set-LangTips $lang ($keptTips.ToArray())
         }
-        [void]$newList.Add($lang)
+        [void]$typedList.Add($lang)
     }
 
     if (-not $foundBnBd) {
-        foreach ($bnLang in @(New-WinUserLanguageList -Language 'bn-BD')) {
+        foreach ($bnLang in $rawBn) {
             if ($null -ne $bnLang) {
                 Set-LangTips $bnLang @([string]$targetTip)
-                [void]$newList.Add($bnLang)
+                [void]$typedList.Add($bnLang)
             }
         }
     }
 
-    if ($newList.Count -gt 0) {
-        Set-WinUserLanguageList -LanguageList ($newList.ToArray()) -Force
+    if ($typedList.Count -gt 0) {
+        Set-WinUserLanguageList -LanguageList $typedList -Force
     }
 
     # Purge any phantom Bangla INSCRIPT (00000845) entry from Preload and User Profile
@@ -200,10 +216,11 @@ $ProgressPreference    = 'SilentlyContinue'
 $tipsToRemove          = " + tipsArrayLiteral + @"
 
 function Set-LangTips($langObj, [string[]]$tips) {
-    if ($null -ne $langObj.InputMethodTips -and ($langObj.InputMethodTips -is [System.Collections.IList]) -and (-not $langObj.InputMethodTips.IsFixedSize)) {
-        $langObj.InputMethodTips.Clear()
+    $cur = $langObj.InputMethodTips
+    if ($null -ne $cur -and ($cur -is [System.Collections.IList]) -and (-not $cur.IsFixedSize) -and (-not ($cur -is [array]))) {
+        $cur.Clear()
         foreach ($t in $tips) {
-            [void]$langObj.InputMethodTips.Add([string]$t)
+            [void]$cur.Add([string]$t)
         }
     } else {
         $langObj.InputMethodTips = [string[]]$tips
@@ -215,15 +232,16 @@ try {
         exit 0
     }
 
-    $currentList = @(Get-WinUserLanguageList)
-    if ($currentList.Count -eq 0) {
+    $rawCurrent = @(Get-WinUserLanguageList)
+    if ($rawCurrent.Count -eq 0 -or $null -eq $rawCurrent[0]) {
         exit 0
     }
 
-    $newList = New-Object 'System.Collections.Generic.List[object]'
+    $listType = [System.Collections.Generic.List``1].MakeGenericType(@($rawCurrent[0].GetType()))
+    $typedList = [Activator]::CreateInstance($listType)
     $changed = $false
 
-    foreach ($lang in $currentList) {
+    foreach ($lang in $rawCurrent) {
         if ($null -eq $lang) { continue }
         if ($lang.LanguageTag -ieq 'bn-BD') {
             $remainingTips = New-Object 'System.Collections.Generic.List[string]'
@@ -243,18 +261,18 @@ try {
 
             if ($remainingTips.Count -gt 0) {
                 Set-LangTips $lang ($remainingTips.ToArray())
-                [void]$newList.Add($lang)
+                [void]$typedList.Add($lang)
             } else {
                 # Do not keep bn-BD if Jatiya BSTI was its only keyboard layout
                 $changed = $true
             }
         } else {
-            [void]$newList.Add($lang)
+            [void]$typedList.Add($lang)
         }
     }
 
-    if ($changed -and $newList.Count -gt 0) {
-        Set-WinUserLanguageList -LanguageList ($newList.ToArray()) -Force
+    if ($changed -and $typedList.Count -gt 0) {
+        Set-WinUserLanguageList -LanguageList $typedList -Force
         Write-Output 'Removed Jatiya BSTI / Bangla (Bangladesh) from Preferred Languages.'
     }
 } catch {
