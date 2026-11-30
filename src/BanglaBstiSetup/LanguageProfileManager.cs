@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+namespace BanglaBstiSetup
+{
+    internal static class LanguageProfileManager
+    {
+        private static string GetNativePowerShellPath()
+        {
+            string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string sys = (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess) ? "Sysnative" : "System32";
+            return Path.Combine(winDir, sys, "WindowsPowerShell", "v1.0", "powershell.exe");
+        }
+
+        private static int RunPowerShellScript(string scriptContent, Action<string> log)
+        {
+            string tempScript = Path.Combine(Path.GetTempPath(), "BanglaBstiSetup_" + Guid.NewGuid().ToString("N") + ".ps1");
+            try
+            {
+                File.WriteAllText(tempScript, scriptContent, new UTF8Encoding(true));
+
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = GetNativePowerShellPath(),
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + tempScript + "\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8,
+                    CreateNoWindow = true
+                };
+
+                using (Process proc = new Process { StartInfo = psi })
+                {
+                    proc.OutputDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(e.Data) && log != null)
+                        {
+                            log(e.Data);
+                        }
+                    };
+                    proc.ErrorDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrWhiteSpace(e.Data) && log != null)
+                        {
+                            log("[PS] " + e.Data);
+                        }
+                    };
+
+                    proc.Start();
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+                    proc.WaitForExit();
+                    return proc.ExitCode;
+                }
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(tempScript))
+                    {
+                        File.Delete(tempScript);
+                    }
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        public static void ConfigureBanglaLanguageProfile(string klid, Action<string> log)
+        {
+            string klidUpper = klid.ToUpperInvariant();
+            string targetTip = "0845:" + klidUpper;
+
+            string ps = @"
+$ErrorActionPreference = 'Continue'
+$ProgressPreference    = 'SilentlyContinue'
+$targetTip             = '" + targetTip + @"'
+$inscriptTip           = '0845:00000845'
+$preloadPath           = 'HKCU:\Keyboard Layout\Preload'
+$userProfBnPath        = 'HKCU:\Control Panel\International\User Profile\bn-BD'
+$userProfBakBnPath     = 'HKCU:\Control Panel\International\User Profile System Backup\bn-BD'
+
+try {
+    if (-not (Get-Command Get-WinUserLanguageList -ErrorAction SilentlyContinue)) {
+        Write-Output 'Note: WinUserLanguageList cmdlets unavailable on this Windows edition; skipping Preferred Languages list update.'
+        exit 0
+    }
+
+    $currentList = @(Get-WinUserLanguageList)
+    $updatedList = New-Object 'System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]'
+    $foundBnBd = $false
+
+    foreach ($lang in $currentList) {
+        if ($lang.LanguageTag -ieq 'bn-BD') {
+            $foundBnBd = $true
+            $keptTips = New-Object 'System.Collections.Generic.List[string]'
+            foreach ($tip in $lang.InputMethodTips) {
+                $t = [string]$tip
+                # Strip standard Bangla INSCRIPT and any previous kbdbsti.dll custom KLID (a0xx0845)
+                if ($t -ieq $inscriptTip) { continue }
+                if ($t -match '^0845:a0[0-9a-fA-F]{2}0845$') { continue }
+                if (-not $keptTips.Contains($t)) {
+                    $keptTips.Add($t)
+                }
+            }
+            $lang.InputMethodTips.Clear()
+            foreach ($t in $keptTips) {
+                $lang.InputMethodTips.Add($t)
+            }
+            $lang.InputMethodTips.Add($targetTip)
+        }
+        $updatedList.Add($lang)
+    }
+
+    if (-not $foundBnBd) {
+        $bnTemp = New-WinUserLanguageList -Language 'bn-BD'
+        if ($bnTemp -and $bnTemp.Count -gt 0) {
+            $bnLang = $bnTemp[0]
+            $bnLang.InputMethodTips.Clear()
+            $bnLang.InputMethodTips.Add($targetTip)
+            $updatedList.Add($bnLang)
+        }
+    }
+
+    Set-WinUserLanguageList -LanguageList $updatedList -Force
+
+    # Purge any phantom Bangla INSCRIPT (00000845) entry from Preload and User Profile
+    if (Test-Path $preloadPath) {
+        $pObj = Get-ItemProperty -Path $preloadPath -ErrorAction SilentlyContinue
+        if ($pObj) {
+            $keptPreload = New-Object 'System.Collections.Generic.List[string]'
+            $ordered = $pObj.PSObject.Properties |
+                Where-Object { $_.Name -match '^[0-9]+$' } |
+                Sort-Object { [int]$_.Name }
+            foreach ($p in $ordered) {
+                $v = ([string]$p.Value).Trim()
+                if ($v -ieq '00000845') { continue }
+                if (-not [string]::IsNullOrWhiteSpace($v)) {
+                    $keptPreload.Add($v)
+                }
+                Remove-ItemProperty -Path $preloadPath -Name $p.Name -ErrorAction SilentlyContinue
+            }
+            $idx = 1
+            foreach ($v in $keptPreload) {
+                Set-ItemProperty -Path $preloadPath -Name ([string]$idx) -Value $v -Force | Out-Null
+                $idx++
+            }
+        }
+    }
+
+    foreach ($profKey in @($userProfBnPath, $userProfBakBnPath)) {
+        if (Test-Path $profKey) {
+            Remove-ItemProperty -Path $profKey -Name $inscriptTip -ErrorAction SilentlyContinue
+        }
+    }
+
+    Write-Output ('Added Bangla (Bangladesh) [bn-BD] to Preferred Languages with ' + $targetTip + ' (no INSCRIPT; display language untouched).')
+} catch {
+    Write-Output ('Note: Could not update Preferred Languages list: ' + $_.Exception.Message)
+}
+";
+            RunPowerShellScript(ps, log);
+        }
+
+        public static void RemoveBanglaLanguageProfile(List<string> klidsToRemove, Action<string> log)
+        {
+            if (klidsToRemove == null || klidsToRemove.Count == 0)
+            {
+                return;
+            }
+
+            List<string> tips = new List<string>();
+            foreach (string klid in klidsToRemove)
+            {
+                tips.Add("'0845:" + klid.ToUpperInvariant() + "'");
+            }
+            string tipsArrayLiteral = "@(" + string.Join(", ", tips) + ")";
+
+            string ps = @"
+$ErrorActionPreference = 'Continue'
+$ProgressPreference    = 'SilentlyContinue'
+$tipsToRemove          = " + tipsArrayLiteral + @"
+
+try {
+    if (-not (Get-Command Get-WinUserLanguageList -ErrorAction SilentlyContinue)) {
+        exit 0
+    }
+
+    $currentList = @(Get-WinUserLanguageList)
+    $updatedList = New-Object 'System.Collections.Generic.List[Microsoft.InternationalSettings.Commands.WinUserLanguage]'
+    $changed = $false
+
+    foreach ($lang in $currentList) {
+        if ($lang.LanguageTag -ieq 'bn-BD') {
+            $remainingTips = New-Object 'System.Collections.Generic.List[string]'
+            foreach ($tip in $lang.InputMethodTips) {
+                $t = [string]$tip
+                $isOurs = $false
+                foreach ($rem in $tipsToRemove) {
+                    if ($t -ieq $rem) { $isOurs = $true; break }
+                }
+                if (-not $isOurs) {
+                    $remainingTips.Add($t)
+                } else {
+                    $changed = $true
+                }
+            }
+
+            if ($remainingTips.Count -gt 0) {
+                $lang.InputMethodTips.Clear()
+                foreach ($t in $remainingTips) {
+                    $lang.InputMethodTips.Add($t)
+                }
+                $updatedList.Add($lang)
+            } else {
+                # Do not re-add bn-BD if Jatiya BSTI was its only keyboard layout
+                $changed = $true
+            }
+        } else {
+            $updatedList.Add($lang)
+        }
+    }
+
+    if ($changed -and $updatedList.Count -gt 0) {
+        Set-WinUserLanguageList -LanguageList $updatedList -Force
+        Write-Output 'Removed Jatiya BSTI / Bangla (Bangladesh) from Preferred Languages.'
+    }
+} catch {
+    Write-Output ('Note: Could not update Preferred Languages list during uninstall: ' + $_.Exception.Message)
+}
+";
+            RunPowerShellScript(ps, log);
+        }
+    }
+}

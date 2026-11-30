@@ -9,9 +9,9 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
     <Product>Bangla BSTI (Jatiya) Keyboard Layout</Product>
     <Company>ekushey.org</Company>
     <Copyright>Copyright (c) 2026 ekushey.org (BDS 1738:2018)</Copyright>
