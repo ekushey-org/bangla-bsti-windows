@@ -90,8 +90,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = "1.0.3"
-          $tagLabel = "v1.0.3"
+          $version = "1.0.4"
+          $tagLabel = "v1.0.4"
           if ($env:GITHUB_REF -match '^refs/tags/(v(\d+\.\d+\.\d+))') {
             $tagLabel = $Matches[1]
             $version = $Matches[2]

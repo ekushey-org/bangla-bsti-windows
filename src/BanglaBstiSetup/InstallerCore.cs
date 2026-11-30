@@ -55,7 +55,7 @@ namespace BanglaBstiSetup
 
     public sealed class InstallerCore
     {
-        public const string AppVersion = "1.0.3";
+        public const string AppVersion = "1.0.4";
         public const string LayoutDisplayName = "Jatiya BSTI";
         public const string ProductDisplayName = "Bangla BSTI (Jatiya) Keyboard Layout";
         public const string Publisher = "ekushey.org";
